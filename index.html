@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Controle de Almoço</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --navy: #1a2c42;
+      --blue: #2563eb;
+      --blue-light: #eff6ff;
+      --green: #16a34a;
+      --green-light: #f0fdf4;
+      --red: #dc2626;
+      --red-light: #fef2f2;
+      --orange: #ea580c;
+      --orange-light: #fff7ed;
+      --gray-50: #f8fafc;
+      --gray-100: #f1f5f9;
+      --gray-200: #e2e8f0;
+      --gray-400: #94a3b8;
+      --gray-600: #475569;
+      --gray-800: #1e293b;
+      --radius: 12px;
+      --shadow: 0 4px 24px rgba(0,0,0,0.08);
+      --shadow-sm: 0 2px 8px rgba(0,0,0,0.06);
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--gray-100);
+      color: var(--gray-800);
+      min-height: 100vh;
+    }
+
+    /* HEADER */
+    header {
+      background: var(--navy);
+      color: white;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      height: 60px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.2);
+    }
+    header .logo { font-size: 22px; }
+    header h1 { font-size: 17px; font-weight: 600; letter-spacing: 0.2px; }
+    header .subtitle { font-size: 12px; color: #94a3b8; margin-top: 1px; }
+
+    /* NAV */
+    nav {
+      background: white;
+      border-bottom: 1px solid var(--gray-200);
+      display: flex;
+      padding: 0 24px;
+      gap: 4px;
+    }
+    nav button {
+      padding: 14px 20px;
+      border: none;
+      background: none;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--gray-600);
+      border-bottom: 3px solid transparent;
+      transition: all 0.15s;
+    }
+    nav button:hover { color: var(--blue); }
+    nav button.active { color: var(--blue); border-bottom-color: var(--blue); }
+
+    /* MAIN */
+    main { padding: 28px 24px; max-width: 960px; margin: 0 auto; }
+
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* CARDS */
+    .card {
+      background: white;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      border: 1px solid var(--gray-200);
+    }
+    .card-header {
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--gray-200);
+      font-weight: 600;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ====== PÁGINA REGISTRO ====== */
+    .registro-layout {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 24px;
+    }
+
+    /* Scanner card */
+    .scanner-card { padding: 28px 24px; }
+    .scanner-card .card-section-title {
+      font-size: 11px; font-weight: 700; letter-spacing: 1px;
+      text-transform: uppercase; color: var(--gray-600);
+      display: flex; align-items: center; gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    .scanner-input-row {
+      display: flex; gap: 10px; align-items: stretch;
+    }
+    .scanner-input {
+      flex: 1;
+      padding: 13px 16px;
+      border: 2px solid var(--gray-200);
+      border-radius: 10px;
+      font-size: 15px;
+      font-family: inherit;
+      transition: border-color 0.15s;
+      background: white;
+    }
+    .scanner-input:focus {
+      outline: none;
+      border-color: var(--orange);
+      box-shadow: 0 0 0 3px rgba(234,88,12,0.12);
+    }
+    .scanner-input::placeholder { color: var(--gray-400); }
+
+    .btn-registrar {
+      padding: 13px 22px;
+      background: var(--orange);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .btn-registrar:hover { background: #c2410c; }
+    .btn-registrar:active { transform: scale(0.97); }
+
+    /* Employee feedback */
+    #employee-result {
+      margin-top: 18px;
+      padding: 18px 20px;
+      border-radius: 10px;
+      display: none;
+      align-items: center;
+      gap: 14px;
+    }
+    #employee-result.found {
+      background: var(--blue-light);
+      border: 1px solid #bfdbfe;
+      display: flex;
+    }
+    #employee-result.not-found {
+      background: var(--red-light);
+      border: 1px solid #fecaca;
+      display: flex;
+    }
+    #employee-result.success-saida {
+      background: var(--orange-light);
+      border: 1px solid #fed7aa;
+      display: flex;
+    }
+    #employee-result.success-entrada {
+      background: var(--green-light);
+      border: 1px solid #bbf7d0;
+      display: flex;
+    }
+
+    .employee-avatar {
+      width: 48px; height: 48px; min-width: 48px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; font-weight: 700;
+      color: white;
+    }
+    .emp-info { flex: 1; min-width: 0; }
+    #employee-result .emp-name { font-size: 15px; font-weight: 700; }
+    #employee-result .emp-dept { font-size: 12px; color: var(--gray-600); margin-top: 1px; }
+    #employee-result .emp-msg {
+      font-size: 12px; font-weight: 600; margin-top: 4px;
+      display: flex; align-items: center; gap: 4px;
+    }
+
+    /* STATUS GERAL */
+    .status-card { padding: 20px 24px; }
+    .status-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .status-header-left { display: flex; flex-direction: column; gap: 2px; }
+    .status-header h3 {
+      font-size: 11px; font-weight: 700; letter-spacing: 1px;
+      text-transform: uppercase; color: var(--gray-600);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .date-badge {
+      font-size: 12px;
+      color: var(--gray-600);
+    }
+    .btn-atualizar {
+      padding: 6px 14px;
+      background: white;
+      border: 1px solid var(--gray-200);
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      color: var(--gray-600);
+      display: flex; align-items: center; gap: 5px;
+      transition: all 0.15s;
+    }
+    .btn-atualizar:hover { background: var(--gray-100); }
+
+    .counters {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .counter-box {
+      padding: 16px 12px;
+      border-radius: 10px;
+      text-align: center;
+    }
+    .counter-box.almocando { background: var(--orange-light); border: 1px solid #fed7aa; }
+    .counter-box.retornou  { background: var(--green-light);  border: 1px solid #bbf7d0; }
+    .counter-box.estourou  { background: var(--red-light);    border: 1px solid #fecaca; }
+    .counter-box .count { font-size: 32px; font-weight: 800; line-height: 1; }
+    .counter-box.almocando .count { color: var(--orange); }
+    .counter-box.retornou  .count { color: var(--green); }
+    .counter-box.estourou  .count { color: var(--red); }
+    .counter-box .label { font-size: 11px; font-weight: 600; margin-top: 5px; display: flex; align-items: center; justify-content: center; gap: 4px; }
+    .counter-box.almocando .label { color: var(--orange); }
+    .counter-box.retornou  .label { color: var(--green); }
+    .counter-box.estourou  .label { color: var(--red); }
+
+    .status-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .status-table th {
+      text-align: left;
+      padding: 8px 10px;
+      background: var(--gray-50);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--gray-600);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 1px solid var(--gray-200);
+    }
+    .status-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--gray-100);
+    }
+    .status-table tr:last-child td { border-bottom: none; }
+    .status-table tr.row-estourou td { background: #fff5f5; }
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 8px; border-radius: 20px;
+      font-size: 11px; font-weight: 600;
+    }
+    .status-badge.in       { background: var(--green-light);  color: var(--green); }
+    .status-badge.out      { background: var(--orange-light); color: var(--orange); }
+    .status-badge.estourou { background: var(--red-light);    color: var(--red); }
+    .empty-state {
+      text-align: center; color: var(--gray-400);
+      padding: 32px 0; font-size: 13px;
+    }
+
+    /* ====== PÁGINA COLABORADORES ====== */
+    .colab-layout { display: grid; grid-template-columns: 1fr 340px; gap: 24px; }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 20px 24px; }
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+    .form-group.full { grid-column: 1 / -1; }
+    .form-group label { font-size: 12px; font-weight: 600; color: var(--gray-600); text-transform: uppercase; letter-spacing: 0.4px; }
+    .form-group input, .form-group select {
+      padding: 9px 12px;
+      border: 1px solid var(--gray-200);
+      border-radius: 8px;
+      font-size: 14px;
+      font-family: inherit;
+      transition: border-color 0.15s;
+    }
+    .form-group input:focus, .form-group select:focus {
+      outline: none; border-color: var(--blue);
+    }
+    .form-actions { grid-column: 1 / -1; display: flex; gap: 10px; justify-content: flex-end; }
+
+    .btn { padding: 9px 18px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+    .btn-primary { background: var(--blue); color: white; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-secondary { background: var(--gray-100); color: var(--gray-600); }
+    .btn-secondary:hover { background: var(--gray-200); }
+    .btn-danger { background: var(--red-light); color: var(--red); }
+    .btn-danger:hover { background: #fecaca; }
+    .btn-success { background: var(--green); color: white; }
+    .btn-success:hover { background: #15803d; }
+
+    .colab-table-wrap { padding: 0 24px 20px; }
+    .colab-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .colab-table th {
+      text-align: left; padding: 10px 12px;
+      background: var(--gray-50); font-size: 11px;
+      font-weight: 600; color: var(--gray-600);
+      text-transform: uppercase; letter-spacing: 0.5px;
+      border-bottom: 1px solid var(--gray-200);
+    }
+    .colab-table td { padding: 10px 12px; border-bottom: 1px solid var(--gray-100); vertical-align: middle; }
+    .colab-table tr:last-child td { border-bottom: none; }
+    .colab-table tr:hover td { background: var(--gray-50); }
+    .pin-hidden { letter-spacing: 3px; color: var(--gray-400); font-size: 14px; }
+
+    .color-dot { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: white; font-size: 12px; font-weight: 700; }
+
+    /* ====== PÁGINA HISTÓRICO ====== */
+    .hist-filters { padding: 16px 24px; display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+    .hist-filters .form-group { flex: 1; min-width: 140px; }
+    .hist-table-wrap { padding: 0 24px 20px; overflow-x: auto; }
+    .hist-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .hist-table th {
+      text-align: left; padding: 10px 14px;
+      background: var(--gray-50); font-size: 11px;
+      font-weight: 600; color: var(--gray-600);
+      text-transform: uppercase; letter-spacing: 0.5px;
+      border-bottom: 2px solid var(--gray-200);
+      white-space: nowrap;
+    }
+    .hist-table td { padding: 10px 14px; border-bottom: 1px solid var(--gray-100); }
+    .hist-table tr:last-child td { border-bottom: none; }
+    .hist-table tr:hover td { background: var(--gray-50); }
+
+    .tipo-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 10px; border-radius: 20px;
+      font-size: 11px; font-weight: 700;
+    }
+    .tipo-badge.saida { background: var(--orange-light); color: var(--orange); }
+    .tipo-badge.entrada { background: var(--green-light); color: var(--green); }
+
+    .export-bar { padding: 12px 24px; border-top: 1px solid var(--gray-200); display: flex; gap: 10px; justify-content: flex-end; }
+
+    /* TOAST */
+    #toast {
+      position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: var(--gray-800); color: white;
+      padding: 12px 24px; border-radius: 10px;
+      font-size: 14px; font-weight: 500;
+      opacity: 0; transition: all 0.25s; pointer-events: none;
+      z-index: 9999; white-space: nowrap;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    #toast.green { background: var(--green); }
+    #toast.red { background: var(--red); }
+    #toast.orange { background: var(--orange); }
+
+    /* MODAL */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.4); z-index: 1000;
+      align-items: center; justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: white; border-radius: var(--radius);
+      padding: 28px; width: 360px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+    }
+    .modal h3 { font-size: 16px; margin-bottom: 8px; }
+    .modal p { font-size: 14px; color: var(--gray-600); margin-bottom: 20px; }
+    .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+    @media (max-width: 700px) {
+      .registro-layout { grid-template-columns: 1fr; }
+      .colab-layout { grid-template-columns: 1fr; }
+      .counters { grid-template-columns: repeat(3, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <span class="logo">🍽️</span>
+  <div>
+    <h1>Controle de Almoço</h1>
+    <div class="subtitle">Registro de saída e retorno dos colaboradores</div>
+  </div>
+</header>
+
+<nav>
+  <button class="active" onclick="showPage('registro')">🏠 Registro</button>
+  <button onclick="showPage('colaboradores')">👥 Colaboradores</button>
+  <button onclick="showPage('historico')">📋 Histórico</button>
+</nav>
+
+<main>
+
+  <!-- ========== PÁGINA REGISTRO ========== -->
+  <div id="page-registro" class="page active">
+    <div class="registro-layout">
+
+      <!-- SCANNER / CÓDIGO -->
+      <div>
+        <div class="card scanner-card">
+          <div class="card-section-title">🏷️ Bipe o código do funcionário</div>
+
+          <div class="scanner-input-row">
+            <input
+              type="text"
+              id="codigo-input"
+              class="scanner-input"
+              placeholder="Aguardando código..."
+              autocomplete="off"
+              autofocus
+              onkeydown="if(event.key==='Enter') registrarCodigo()"
+            >
+            <button class="btn-registrar" onclick="registrarCodigo()">Registrar</button>
+          </div>
+
+          <div id="employee-result">
+            <div class="employee-avatar" id="emp-avatar"></div>
+            <div class="emp-info">
+              <div class="emp-name" id="emp-name"></div>
+              <div class="emp-dept" id="emp-dept"></div>
+              <div class="emp-msg" id="emp-msg"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SITUAÇÃO ATUAL -->
+      <div>
+        <div class="card status-card">
+          <div class="status-header">
+            <div class="status-header-left">
+              <h3>👥 Situação Atual</h3>
+              <span class="date-badge" id="date-badge"></span>
+            </div>
+            <button class="btn-atualizar" onclick="renderStatusDia()">↻ Atualizar</button>
+          </div>
+
+          <div class="counters">
+            <div class="counter-box almocando">
+              <div class="count" id="cnt-out">0</div>
+              <div class="label">🍽️ Almoçando</div>
+            </div>
+            <div class="counter-box retornou">
+              <div class="count" id="cnt-back">0</div>
+              <div class="label">✅ Retornou</div>
+            </div>
+            <div class="counter-box estourou">
+              <div class="count" id="cnt-estourou">0</div>
+              <div class="label">⚠️ Estourou</div>
+            </div>
+          </div>
+
+          <table class="status-table">
+            <thead>
+              <tr>
+                <th>Colaborador</th>
+                <th>Saída</th>
+                <th>Retorno</th>
+                <th>Tempo</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="status-tbody">
+              <tr><td colspan="5" class="empty-state">Nenhum registro hoje</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ========== PÁGINA COLABORADORES ========== -->
+  <div id="page-colaboradores" class="page">
+    <div class="colab-layout">
+
+      <div>
+        <div class="card" style="margin-bottom:20px;">
+          <div class="card-header">👥 Colaboradores Cadastrados</div>
+          <div class="colab-table-wrap" style="padding-top:16px;">
+            <table class="colab-table">
+              <thead>
+                <tr>
+                  <th></th>
+                  <th>Nome</th>
+                  <th>Departamento</th>
+                  <th>Código</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="colab-tbody">
+                <tr><td colspan="5" class="empty-state">Nenhum colaborador cadastrado</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <div class="card-header" id="form-title">➕ Novo Colaborador</div>
+          <div class="form-grid">
+            <input type="hidden" id="edit-id">
+            <div class="form-group full">
+              <label>Nome Completo *</label>
+              <input type="text" id="f-nome" placeholder="Ex: João Silva" maxlength="60">
+            </div>
+            <div class="form-group full">
+              <label>Departamento</label>
+              <input type="text" id="f-dept" placeholder="Ex: Tecnologia" maxlength="40">
+            </div>
+            <div class="form-group">
+              <label>Código (leitor ou manual) *</label>
+              <input type="text" id="f-pin" placeholder="Ex: 1234 ou cód. de barras" maxlength="30" autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label>Cor do avatar</label>
+              <select id="f-color">
+                <option value="#2563eb">Azul</option>
+                <option value="#16a34a">Verde</option>
+                <option value="#dc2626">Vermelho</option>
+                <option value="#ea580c">Laranja</option>
+                <option value="#7c3aed">Roxo</option>
+                <option value="#0891b2">Ciano</option>
+                <option value="#be185d">Rosa</option>
+                <option value="#ca8a04">Amarelo</option>
+              </select>
+            </div>
+            <div class="form-actions">
+              <button class="btn btn-secondary" id="btn-cancel-edit" onclick="cancelEdit()" style="display:none;">Cancelar</button>
+              <button class="btn btn-primary" onclick="salvarColab()">Salvar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ========== PÁGINA HISTÓRICO ========== -->
+  <div id="page-historico" class="page">
+    <div class="card">
+      <div class="card-header">📋 Histórico de Registros</div>
+      <div class="hist-filters">
+        <div class="form-group">
+          <label>Data</label>
+          <input type="date" id="filter-data">
+        </div>
+        <div class="form-group">
+          <label>Colaborador</label>
+          <input type="text" id="filter-nome" placeholder="Buscar por nome..." oninput="renderHistorico()">
+        </div>
+        <div class="form-group" style="min-width:100px;">
+          <label>Tipo</label>
+          <select id="filter-tipo" onchange="renderHistorico()">
+            <option value="">Todos</option>
+            <option value="Saída">Saída</option>
+            <option value="Entrada">Entrada</option>
+          </select>
+        </div>
+        <button class="btn btn-secondary" onclick="limparFiltros()">Limpar</button>
+      </div>
+
+      <div class="hist-table-wrap">
+        <table class="hist-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Data</th>
+              <th>Hora</th>
+              <th>Colaborador</th>
+              <th>Departamento</th>
+              <th>Tipo</th>
+            </tr>
+          </thead>
+          <tbody id="hist-tbody">
+            <tr><td colspan="6" class="empty-state">Nenhum registro encontrado</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="export-bar">
+        <span id="hist-count" style="font-size:13px;color:var(--gray-600);margin-right:auto;align-self:center;"></span>
+        <button class="btn btn-success" onclick="exportarExcel()">⬇️ Exportar Excel</button>
+        <button class="btn btn-secondary" onclick="exportarCSV()">⬇️ Exportar CSV</button>
+        <button class="btn btn-danger" onclick="confirmarLimparHistorico()">🗑️ Limpar Tudo</button>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h3 id="modal-title"></h3>
+    <p id="modal-msg"></p>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-danger" id="modal-confirm-btn" onclick="modalConfirmFn()">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ===================================================
+//  CONFIG
+// ===================================================
+const LIMITE_ALMOCO_MIN = 60; // minutos antes de marcar "Estourou"
+
+// ===================================================
+//  ESTADO
+// ===================================================
+let editingId = null;
+let modalConfirmFn = () => {};
+let feedbackTimer = null;
+
+// ===================================================
+//  STORAGE
+// ===================================================
+function loadColabs()   { return JSON.parse(localStorage.getItem('colabs')    || '[]'); }
+function saveColabs(d)  { localStorage.setItem('colabs',    JSON.stringify(d)); }
+function loadRegistros(){ return JSON.parse(localStorage.getItem('registros') || '[]'); }
+function saveRegistros(d){ localStorage.setItem('registros', JSON.stringify(d)); }
+
+// ===================================================
+//  NAVEGAÇÃO
+// ===================================================
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.querySelector(`nav button[onclick="showPage('${name}')"]`).classList.add('active');
+
+  if (name === 'colaboradores') renderColabs();
+  if (name === 'historico') { setDefaultDate(); renderHistorico(); }
+  if (name === 'registro') { limparScanner(); renderStatusDia(); focusScanner(); }
+}
+
+// ===================================================
+//  SCANNER / REGISTRO
+// ===================================================
+function focusScanner() {
+  const el = document.getElementById('codigo-input');
+  if (el) el.focus();
+}
+
+function limparScanner() {
+  clearTimeout(feedbackTimer);
+  const input = document.getElementById('codigo-input');
+  if (input) { input.value = ''; input.disabled = false; }
+  document.getElementById('employee-result').className = '';
+}
+
+function registrarCodigo() {
+  const input = document.getElementById('codigo-input');
+  const codigo = input.value.trim();
+  if (!codigo) { focusScanner(); return; }
+
+  const colabs = loadColabs();
+  const funcionario = colabs.find(c => c.pin === codigo);
+
+  if (!funcionario) {
+    mostrarFeedback('not-found', '?', '#dc2626', 'Código não encontrado', codigo, '❌ Verifique o código e tente novamente');
+    return;
+  }
+
+  // Determinar tipo: saída ou entrada
+  const hoje = todayStr();
+  const registros = loadRegistros();
+  const registrosHoje = registros.filter(r => r.data === hoje && r.colabId === funcionario.id);
+  const ultimo = registrosHoje[registrosHoje.length - 1];
+  const estaFora = ultimo && ultimo.tipo === 'Saída';
+  const tipo = estaFora ? 'Entrada' : 'Saída';
+
+  // Salvar registro
+  const agora = new Date();
+  registros.push({
+    id: Date.now(),
+    colabId: funcionario.id,
+    nome: funcionario.nome,
+    dept: funcionario.dept || '',
+    tipo,
+    data: hoje,
+    hora: agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+    timestamp: agora.toISOString()
+  });
+  saveRegistros(registros);
+  renderStatusDia();
+
+  // Feedback visual
+  const cssClass = tipo === 'Saída' ? 'success-saida' : 'success-entrada';
+  const msg = tipo === 'Saída'
+    ? `🍽️ Boa refeição, ${funcionario.nome.split(' ')[0]}!`
+    : `✅ Bem-vindo(a) de volta, ${funcionario.nome.split(' ')[0]}!`;
+  mostrarFeedback(cssClass, funcionario.nome.charAt(0).toUpperCase(), funcionario.color || '#2563eb',
+    funcionario.nome, funcionario.dept || 'Sem departamento', msg);
+  toast(msg.replace(/^[^\s]+ /, ''), tipo === 'Saída' ? 'orange' : 'green');
+}
+
+function mostrarFeedback(cssClass, inicial, cor, nome, dept, msg) {
+  const el = document.getElementById('employee-result');
+  const av = document.getElementById('emp-avatar');
+  av.textContent = inicial;
+  av.style.background = cor;
+  document.getElementById('emp-name').textContent = nome;
+  document.getElementById('emp-dept').textContent = dept;
+  document.getElementById('emp-msg').textContent = msg;
+  el.className = cssClass;
+
+  const input = document.getElementById('codigo-input');
+  input.disabled = true;
+  clearTimeout(feedbackTimer);
+  feedbackTimer = setTimeout(() => limparScanner(), 2500);
+}
+
+// ===================================================
+//  STATUS DO DIA
+// ===================================================
+function todayStr() { return new Date().toLocaleDateString('pt-BR'); }
+
+function minutosDesde(horaStr) {
+  // horaStr = "HH:MM:SS"
+  const [h, m] = horaStr.split(':').map(Number);
+  const agora = new Date();
+  return (agora.getHours() * 60 + agora.getMinutes()) - (h * 60 + m);
+}
+
+function renderStatusDia() {
+  const hoje = todayStr();
+  const colabs = loadColabs();
+  const registros = loadRegistros().filter(r => r.data === hoje);
+
+  document.getElementById('date-badge').textContent =
+    new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+
+  // Montar mapa de status por colaborador
+  const statusMap = {};
+  registros.forEach(r => {
+    if (!statusMap[r.colabId]) statusMap[r.colabId] = { nome: r.nome, saida: null, saidaTs: null, retorno: null, tipo: null };
+    if (r.tipo === 'Saída')   { statusMap[r.colabId].saida = r.hora; statusMap[r.colabId].saidaTs = r.timestamp; statusMap[r.colabId].tipo = 'out'; statusMap[r.colabId].retorno = null; }
+    if (r.tipo === 'Entrada') { statusMap[r.colabId].retorno = r.hora; statusMap[r.colabId].tipo = 'in'; }
+  });
+
+  let almocando = 0, retornou = 0, estourou = 0;
+  Object.values(statusMap).forEach(s => {
+    if (s.tipo === 'in') { retornou++; return; }
+    if (s.tipo === 'out') {
+      const mins = minutosDesde(s.saida);
+      if (mins > LIMITE_ALMOCO_MIN) estourou++; else almocando++;
+    }
+  });
+
+  document.getElementById('cnt-out').textContent      = almocando;
+  document.getElementById('cnt-back').textContent     = retornou;
+  document.getElementById('cnt-estourou').textContent = estourou;
+
+  const tbody = document.getElementById('status-tbody');
+  const entries = Object.entries(statusMap);
+  if (entries.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Nenhum registro hoje</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = entries.map(([colabId, s]) => {
+    const c = colabs.find(x => x.id === colabId) || { nome: s.nome || 'Desconhecido' };
+    let badge, rowClass = '', tempo = '—';
+
+    if (s.tipo === 'in') {
+      badge = '<span class="status-badge in">✅ Retornou</span>';
+      // calcular tempo fora
+      if (s.saida && s.retorno) {
+        const [hs, ms] = s.saida.split(':').map(Number);
+        const [hr, mr] = s.retorno.split(':').map(Number);
+        const diff = (hr * 60 + mr) - (hs * 60 + ms);
+        tempo = `${diff}min`;
+      }
+    } else {
+      const mins = minutosDesde(s.saida);
+      tempo = `${Math.max(0, mins)}min`;
+      if (mins > LIMITE_ALMOCO_MIN) {
+        badge = '<span class="status-badge estourou">⚠️ Estourou</span>';
+        rowClass = 'row-estourou';
+      } else {
+        badge = '<span class="status-badge out">🍽️ Almoçando</span>';
+      }
+    }
+
+    return `<tr class="${rowClass}">
+      <td><strong>${c.nome}</strong></td>
+      <td>${s.saida || '—'}</td>
+      <td>${s.retorno || '—'}</td>
+      <td style="font-size:12px;color:var(--gray-600);">${tempo}</td>
+      <td>${badge}</td>
+    </tr>`;
+  }).join('');
+}
+
+// Auto-atualizar contadores a cada 60s (para "Estourou" ficar em tempo real)
+setInterval(() => {
+  if (document.getElementById('page-registro').classList.contains('active')) renderStatusDia();
+}, 60000);
+
+// ===================================================
+//  COLABORADORES
+// ===================================================
+function renderColabs() {
+  const colabs = loadColabs();
+  const tbody = document.getElementById('colab-tbody');
+  if (colabs.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Nenhum colaborador cadastrado</td></tr>';
+    return;
+  }
+  tbody.innerHTML = colabs.map(c => `
+    <tr>
+      <td><span class="color-dot" style="background:${c.color || '#2563eb'}">${c.nome.charAt(0).toUpperCase()}</span></td>
+      <td><strong>${c.nome}</strong></td>
+      <td>${c.dept || '—'}</td>
+      <td><code style="font-size:12px;color:var(--gray-600);">${c.pin}</code></td>
+      <td>
+        <button class="btn btn-secondary" style="padding:5px 10px;font-size:12px;" onclick="editColab('${c.id}')">✏️</button>
+        <button class="btn btn-danger"    style="padding:5px 10px;font-size:12px;margin-left:4px;" onclick="confirmarRemover('${c.id}')">🗑️</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function salvarColab() {
+  const nome  = document.getElementById('f-nome').value.trim();
+  const dept  = document.getElementById('f-dept').value.trim();
+  const pin   = document.getElementById('f-pin').value.trim();
+  const color = document.getElementById('f-color').value;
+
+  if (!nome) { toast('Nome é obrigatório', 'red'); return; }
+  if (!pin)  { toast('Código é obrigatório', 'red'); return; }
+
+  const colabs = loadColabs();
+  const pinDupe = colabs.find(c => c.pin === pin && c.id !== editingId);
+  if (pinDupe) { toast(`Código já em uso por ${pinDupe.nome}`, 'red'); return; }
+
+  if (editingId) {
+    const idx = colabs.findIndex(c => c.id === editingId);
+    if (idx !== -1) colabs[idx] = { ...colabs[idx], nome, dept, pin, color };
+    toast(`${nome} atualizado com sucesso`, 'green');
+    cancelEdit();
+  } else {
+    colabs.push({ id: Date.now().toString(), nome, dept, pin, color });
+    toast(`${nome} cadastrado com sucesso`, 'green');
+  }
+
+  saveColabs(colabs);
+  renderColabs();
+  limparForm();
+}
+
+function editColab(id) {
+  const c = loadColabs().find(x => x.id === id);
+  if (!c) return;
+  editingId = id;
+  document.getElementById('f-nome').value  = c.nome;
+  document.getElementById('f-dept').value  = c.dept || '';
+  document.getElementById('f-pin').value   = c.pin;
+  document.getElementById('f-color').value = c.color || '#2563eb';
+  document.getElementById('form-title').textContent = '✏️ Editar Colaborador';
+  document.getElementById('btn-cancel-edit').style.display = 'inline-block';
+  document.getElementById('f-nome').focus();
+}
+
+function cancelEdit() {
+  editingId = null;
+  limparForm();
+  document.getElementById('form-title').textContent = '➕ Novo Colaborador';
+  document.getElementById('btn-cancel-edit').style.display = 'none';
+}
+
+function limparForm() {
+  ['f-nome','f-dept','f-pin'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f-color').value = '#2563eb';
+}
+
+function confirmarRemover(id) {
+  const c = loadColabs().find(x => x.id === id);
+  if (!c) return;
+  document.getElementById('modal-title').textContent = 'Remover colaborador?';
+  document.getElementById('modal-msg').textContent   = `Tem certeza que deseja remover "${c.nome}"? Os registros históricos serão mantidos.`;
+  modalConfirmFn = () => { loadColabs().filter(x => x.id !== id); saveColabs(loadColabs().filter(x => x.id !== id)); renderColabs(); toast('Colaborador removido', 'red'); closeModal(); };
+  document.getElementById('modal').classList.add('open');
+}
+
+// ===================================================
+//  HISTÓRICO
+// ===================================================
+function setDefaultDate() {
+  const el = document.getElementById('filter-data');
+  if (!el.value) el.value = new Date().toISOString().split('T')[0];
+  el.onchange = renderHistorico;
+}
+
+function renderHistorico() {
+  let filtrados = loadRegistros();
+  const filterData = document.getElementById('filter-data').value;
+  const filterNome = document.getElementById('filter-nome').value.toLowerCase();
+  const filterTipo = document.getElementById('filter-tipo').value;
+
+  if (filterData) {
+    const dataFmt = new Date(filterData + 'T00:00:00').toLocaleDateString('pt-BR');
+    filtrados = filtrados.filter(r => r.data === dataFmt);
+  }
+  if (filterNome) filtrados = filtrados.filter(r => r.nome.toLowerCase().includes(filterNome));
+  if (filterTipo) filtrados = filtrados.filter(r => r.tipo === filterTipo);
+  filtrados.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+  document.getElementById('hist-count').textContent = `${filtrados.length} registro${filtrados.length !== 1 ? 's' : ''}`;
+  const tbody = document.getElementById('hist-tbody');
+  if (filtrados.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Nenhum registro encontrado</td></tr>';
+    return;
+  }
+  tbody.innerHTML = filtrados.map((r, i) => {
+    const badge = r.tipo === 'Saída'
+      ? '<span class="tipo-badge saida">🚶 Saída</span>'
+      : '<span class="tipo-badge entrada">✅ Entrada</span>';
+    return `<tr>
+      <td style="color:var(--gray-400);font-size:12px;">${filtrados.length - i}</td>
+      <td>${r.data}</td>
+      <td><strong>${r.hora}</strong></td>
+      <td>${r.nome}</td>
+      <td>${r.dept || '—'}</td>
+      <td>${badge}</td>
+    </tr>`;
+  }).join('');
+}
+
+function limparFiltros() {
+  document.getElementById('filter-data').value = new Date().toISOString().split('T')[0];
+  document.getElementById('filter-nome').value = '';
+  document.getElementById('filter-tipo').value = '';
+  renderHistorico();
+}
+
+function exportarExcel() {
+  const registros = getRegistrosFiltrados();
+  if (!registros.length) { toast('Nenhum registro para exportar', 'red'); return; }
+  const data = registros.map((r, i) => ({ '#': i+1, 'Data': r.data, 'Hora': r.hora, 'Colaborador': r.nome, 'Departamento': r.dept||'', 'Tipo': r.tipo }));
+  const ws = XLSX.utils.json_to_sheet(data);
+  ws['!cols'] = [{wch:5},{wch:12},{wch:10},{wch:30},{wch:20},{wch:10}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Registros');
+  XLSX.writeFile(wb, `controle-almoco-${new Date().toISOString().split('T')[0]}.xlsx`);
+  toast('Excel exportado com sucesso!', 'green');
+}
+
+function exportarCSV() {
+  const registros = getRegistrosFiltrados();
+  if (!registros.length) { toast('Nenhum registro para exportar', 'red'); return; }
+  const header = ['#','Data','Hora','Colaborador','Departamento','Tipo'];
+  const rows = registros.map((r, i) => [i+1, r.data, r.hora, r.nome, r.dept||'', r.tipo]);
+  const csv = [header, ...rows].map(r => r.map(v => `"${v}"`).join(',')).join('\n');
+  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `controle-almoco-${new Date().toISOString().split('T')[0]}.csv`;
+  a.click(); URL.revokeObjectURL(url);
+  toast('CSV exportado com sucesso!', 'green');
+}
+
+function getRegistrosFiltrados() {
+  let filtrados = loadRegistros();
+  const filterData = document.getElementById('filter-data').value;
+  const filterNome = document.getElementById('filter-nome').value.toLowerCase();
+  const filterTipo = document.getElementById('filter-tipo').value;
+  if (filterData) { const d = new Date(filterData+'T00:00:00').toLocaleDateString('pt-BR'); filtrados = filtrados.filter(r => r.data === d); }
+  if (filterNome) filtrados = filtrados.filter(r => r.nome.toLowerCase().includes(filterNome));
+  if (filterTipo) filtrados = filtrados.filter(r => r.tipo === filterTipo);
+  return filtrados.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+}
+
+function confirmarLimparHistorico() {
+  document.getElementById('modal-title').textContent = 'Limpar todo o histórico?';
+  document.getElementById('modal-msg').textContent   = 'Esta ação é irreversível. Todos os registros serão apagados permanentemente.';
+  modalConfirmFn = () => { saveRegistros([]); renderHistorico(); renderStatusDia(); toast('Histórico limpo', 'red'); closeModal(); };
+  document.getElementById('modal').classList.add('open');
+}
+
+// ===================================================
+//  TOAST & MODAL
+// ===================================================
+function toast(msg, type = '') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'show ' + type;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.className = '', 2800);
+}
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+document.getElementById('modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal')) closeModal();
+});
+
+// ===================================================
+//  SEED — 308 colaboradores pré-cadastrados
+// ===================================================
+const SEED_COLABS = [{"id":"2414650","nome":"Adriele Jesus Da Costa","dept":"","pin":"00002414650","color":"#2563eb"},{"id":"2427835","nome":"Alice Silva De Oliveira","dept":"","pin":"00002427835","color":"#16a34a"},{"id":"2427828","nome":"Aline Gonzaga Alves Pinto","dept":"","pin":"00002427828","color":"#dc2626"},{"id":"2427628","nome":"Aline Tavares Dos Santos","dept":"","pin":"00002427628","color":"#ea580c"},{"id":"2418521","nome":"Allycia Thayanne Dantas Almeida","dept":"","pin":"00002418521","color":"#7c3aed"},{"id":"2418217","nome":"Ana Caroline Moreira De Souza","dept":"","pin":"00002418217","color":"#0891b2"},{"id":"2444294","nome":"Ana Cristina Santos Silva","dept":"","pin":"00002444294","color":"#be185d"},{"id":"2427878","nome":"Ana Gabriely Silva De Oliveira","dept":"","pin":"00002427878","color":"#ca8a04"},{"id":"2427817","nome":"Ana Lucia Pinho De Oliveira","dept":"","pin":"00002427817","color":"#2563eb"},{"id":"2397653","nome":"Ana Paula de jesus matos","dept":"","pin":"00002397653","color":"#16a34a"},{"id":"2427872","nome":"Andre Dos Santos Rocha","dept":"","pin":"00002427872","color":"#dc2626"},{"id":"2432493","nome":"Andre Nunes","dept":"","pin":"00002432493","color":"#ea580c"},{"id":"2401292","nome":"Andre Vinicius Gomes Da Silva","dept":"","pin":"00002401292","color":"#7c3aed"},{"id":"1795126","nome":"Andressa Cristina de jesus Menezes","dept":"","pin":"00001795126","color":"#0891b2"},{"id":"2418123","nome":"Andreza Camily Ramos Vicente","dept":"","pin":"00002418123","color":"#be185d"},{"id":"2410852","nome":"Andreza Rafaela Santos De Jesus","dept":"","pin":"00002410852","color":"#ca8a04"},{"id":"2404727","nome":"Andrezza Quintao De Freitas","dept":"","pin":"00002404727","color":"#2563eb"},{"id":"2427827","nome":"Ane Karoline Alves De Oliveira","dept":"","pin":"00002427827","color":"#16a34a"},{"id":"2427811","nome":"Anna Julia Lopes Pereira","dept":"","pin":"00002427811","color":"#dc2626"},{"id":"2403423","nome":"Antonia Rayssa De Sousa Dias","dept":"","pin":"00002403423","color":"#ea580c"},{"id":"2439011","nome":"Avilyn Pereira Gomes","dept":"","pin":"00002439011","color":"#7c3aed"},{"id":"2418774","nome":"Beatriz Conceicao Silva","dept":"","pin":"00002418774","color":"#0891b2"},{"id":"2438735","nome":"Beatriz Santana Bello","dept":"","pin":"00002438735","color":"#be185d"},{"id":"2413738","nome":"Bianca Isis Vieira De Souza","dept":"","pin":"00002413738","color":"#ca8a04"},{"id":"2404723","nome":"Brenda Elise De Lima Nazaro Marinato","dept":"","pin":"00002404723","color":"#2563eb"},{"id":"1768493","nome":"Brendon Silva Costa","dept":"","pin":"00001768493","color":"#16a34a"},{"id":"2413748","nome":"Bruna Bispo Dos Santos","dept":"","pin":"00002413748","color":"#dc2626"},{"id":"2418193","nome":"Caique Brasilio Vieira","dept":"","pin":"00002418193","color":"#ea580c"},{"id":"2123352","nome":"Camila Aparecida Souza Da Silva","dept":"","pin":"00002123352","color":"#7c3aed"},{"id":"2342322","nome":"Camila De Sousa Silva","dept":"","pin":"00002342322","color":"#0891b2"},{"id":"2149716","nome":"Carine Andrade Batista","dept":"","pin":"00002149716","color":"#be185d"},{"id":"2413725","nome":"Carla Taina Vieira Gomes","dept":"","pin":"00002413725","color":"#ca8a04"},{"id":"2418308","nome":"Carla Vivian Goncalves Tosta","dept":"","pin":"00002418308","color":"#2563eb"},{"id":"2395914","nome":"Caroline Moura Ornela","dept":"","pin":"00002395914","color":"#16a34a"},{"id":"2410851","nome":"Cleber Silva Novais","dept":"","pin":"00002410851","color":"#dc2626"},{"id":"2456307","nome":"Crislaine Aparecida Domingos Soares","dept":"","pin":"00002456307","color":"#ea580c"},{"id":"2418118","nome":"Cristiane Alves Oliveira","dept":"","pin":"00002418118","color":"#7c3aed"},{"id":"2446555","nome":"Cristiane Santana Carlos","dept":"","pin":"00002446555","color":"#0891b2"},{"id":"2427816","nome":"Daiana De Jesus Luca","dept":"","pin":"00002427816","color":"#be185d"},{"id":"2127829","nome":"Daiane Ferreira De Sousa","dept":"","pin":"00002127829","color":"#ca8a04"},{"id":"2394638","nome":"Daline De Oliveira","dept":"","pin":"00002394638","color":"#2563eb"},{"id":"2413736","nome":"Dalviane Augusta Gomes De Magalhaes","dept":"","pin":"00002413736","color":"#16a34a"},{"id":"2413744","nome":"Danilo Silva Oliveira","dept":"","pin":"00002413744","color":"#dc2626"},{"id":"2427824","nome":"Dayane Rodrigues Rocha","dept":"","pin":"00002427824","color":"#ea580c"},{"id":"2427836","nome":"Debora De Araujo","dept":"","pin":"00002427836","color":"#7c3aed"},{"id":"2394639","nome":"Debora De Oliveira","dept":"","pin":"00002394639","color":"#0891b2"},{"id":"2427812","nome":"Deborah Lourane Braganca De Morais","dept":"","pin":"00002427812","color":"#be185d"},{"id":"2410053","nome":"Deise Rodrigues Cruz","dept":"","pin":"00002410053","color":"#ca8a04"},{"id":"2427815","nome":"Edileuza Christina Lins Serpa","dept":"","pin":"00002427815","color":"#2563eb"},{"id":"2410849","nome":"Elaine Rodrigues Da Silva","dept":"","pin":"00002410849","color":"#16a34a"},{"id":"2427822","nome":"Eliane Nunes Do Nascimento","dept":"","pin":"00002427822","color":"#dc2626"},{"id":"1901346","nome":"Elisangela Dos Santos Costas","dept":"","pin":"00001901346","color":"#ea580c"},{"id":"2427831","nome":"Emilli Furtunato Dos Santos","dept":"","pin":"00002427831","color":"#7c3aed"},{"id":"2444292","nome":"Emmy Lee Da Silva Gomes","dept":"","pin":"00002444292","color":"#0891b2"},{"id":"2413742","nome":"Enzo Gusmao De Carvalho Almeida","dept":"","pin":"00002413742","color":"#be185d"},{"id":"2427820","nome":"Erick Henrique Da Silva Santos","dept":"","pin":"00002427820","color":"#ca8a04"},{"id":"2418763","nome":"Ethan Gabriel Fidalgo Dos Santos","dept":"","pin":"00002418763","color":"#2563eb"},{"id":"2427818","nome":"Fabio Henrique Leoterio Dos Anjos","dept":"","pin":"00002427818","color":"#16a34a"},{"id":"2413747","nome":"Felipe Antonio Santos Silva","dept":"","pin":"00002413747","color":"#dc2626"},{"id":"2426474","nome":"Felipe Da Cruz Carvalho","dept":"","pin":"00002426474","color":"#ea580c"},{"id":"2415209","nome":"Felipe De Lima Barbosa","dept":"","pin":"00002415209","color":"#7c3aed"},{"id":"2413746","nome":"Fiamma Tassia Maria Brito","dept":"","pin":"00002413746","color":"#0891b2"},{"id":"2318711","nome":"Franciele Da Silva","dept":"","pin":"00002318711","color":"#be185d"},{"id":"2418357","nome":"Francielly Regina Camargo Barbosa","dept":"","pin":"00002418357","color":"#ca8a04"},{"id":"2427819","nome":"Francisco Jonathan Vieira Martins","dept":"","pin":"00002427819","color":"#2563eb"},{"id":"2413745","nome":"Gabriel De Oliveira Costa","dept":"","pin":"00002413745","color":"#16a34a"},{"id":"2439578","nome":"Gabrielle Xavier Santos","dept":"","pin":"00002439578","color":"#dc2626"},{"id":"2279278","nome":"Gioavana Aparecida Magalhaes Lisboa","dept":"","pin":"00002279278","color":"#ea580c"},{"id":"1825574","nome":"Gisele Da Silva Lima","dept":"","pin":"00001825574","color":"#7c3aed"},{"id":"484974","nome":"Gislaine Da Silva Oliveira","dept":"","pin":"00000484974","color":"#0891b2"},{"id":"2427814","nome":"Gorethi Roque Dos Santos Lima","dept":"","pin":"00002427814","color":"#be185d"},{"id":"2427869","nome":"Grazielle Mendes De Jesus","dept":"","pin":"00002427869","color":"#ca8a04"},{"id":"2418460","nome":"Guilherme Ramos Araujo","dept":"","pin":"00002418460","color":"#2563eb"},{"id":"2405015","nome":"Gustavo Martins Arruda","dept":"","pin":"00002405015","color":"#16a34a"},{"id":"2395917","nome":"Gustavo Pereira De Oliveira Galvao","dept":"","pin":"00002395917","color":"#dc2626"},{"id":"2426470","nome":"Helen De Menezes","dept":"","pin":"00002426470","color":"#ea580c"},{"id":"2404725","nome":"Hellen Almeida Lima Nascimento","dept":"","pin":"00002404725","color":"#7c3aed"},{"id":"2404499","nome":"Henrique Gabriel Dos Santos","dept":"","pin":"00002404499","color":"#0891b2"},{"id":"2418122","nome":"Iara Ramos Dos Santos","dept":"","pin":"00002418122","color":"#be185d"},{"id":"2413728","nome":"Igor Souza Da Silva","dept":"","pin":"00002413728","color":"#ca8a04"},{"id":"2418681","nome":"Igor Waime De Almeida Silva","dept":"","pin":"00002418681","color":"#2563eb"},{"id":"2410841","nome":"Indiara Cristina Aparecido Ipaves Do Nascimento","dept":"","pin":"00002410841","color":"#16a34a"},{"id":"2410844","nome":"Ingrid De Sousa Batista De Araujo","dept":"","pin":"00002410844","color":"#dc2626"},{"id":"515714","nome":"Ingrid Dos Santos Gomes Karina","dept":"","pin":"00000515714","color":"#ea580c"},{"id":"2427629","nome":"Ingrid Macedo De Souza","dept":"","pin":"00002427629","color":"#7c3aed"},{"id":"2089758","nome":"Isabel De Sousa","dept":"","pin":"00002089758","color":"#0891b2"},{"id":"2418530","nome":"Isabella Souza Cruz","dept":"","pin":"00002418530","color":"#be185d"},{"id":"2413197","nome":"Ivan Aimar Conrado Lopes","dept":"","pin":"00002413197","color":"#ca8a04"},{"id":"2426475","nome":"Jessica De Souza","dept":"","pin":"00002426475","color":"#2563eb"},{"id":"2340205","nome":"Jideone Dos Santos Correia","dept":"","pin":"00002340205","color":"#16a34a"},{"id":"2427890","nome":"Joao Pedro Lima Brito","dept":"","pin":"00002427890","color":"#dc2626"},{"id":"2427823","nome":"Jonas Alves De Campos","dept":"","pin":"00002427823","color":"#ea580c"},{"id":"2427837","nome":"Jose Antonio Vieira Da Silva","dept":"","pin":"00002427837","color":"#7c3aed"},{"id":"2418417","nome":"Joyce Do Nascimento Silva","dept":"","pin":"00002418417","color":"#0891b2"},{"id":"2427639","nome":"Julia Fernandes De Souza","dept":"","pin":"00002427639","color":"#be185d"},{"id":"2438759","nome":"Julia Graziela Da Silva Nascimento","dept":"","pin":"00002438759","color":"#ca8a04"},{"id":"2414994","nome":"Juliana Santos Rodrigues Nogueira","dept":"","pin":"00002414994","color":"#2563eb"},{"id":"2410848","nome":"Jully Adolfo Dos Santos","dept":"","pin":"00002410848","color":"#16a34a"},{"id":"2413212","nome":"Kamilly Victoria Cordeiro Barreto","dept":"","pin":"00002413212","color":"#dc2626"},{"id":"2427840","nome":"Karen Lima De Moraes","dept":"","pin":"00002427840","color":"#ea580c"},{"id":"2427839","nome":"Kate Caroline Batista Nascimento","dept":"","pin":"00002427839","color":"#7c3aed"},{"id":"2414903","nome":"Kathleen Viana Monteiro","dept":"","pin":"00002414903","color":"#0891b2"},{"id":"2418569","nome":"Kaua Dantas De Almeida","dept":"","pin":"00002418569","color":"#be185d"},{"id":"2427834","nome":"Kaylanne Rodrigues Vieira","dept":"","pin":"00002427834","color":"#ca8a04"},{"id":"2413732","nome":"Kemilly Silva Lima","dept":"","pin":"00002413732","color":"#2563eb"},{"id":"2401291","nome":"Ketelyn Victoria Ribeiro Galhardis De Azevedo","dept":"","pin":"00002401291","color":"#16a34a"},{"id":"2427841","nome":"Ketily Lima De Moraes","dept":"","pin":"00002427841","color":"#dc2626"},{"id":"2418538","nome":"Kevin Ferreira Ramos","dept":"","pin":"00002418538","color":"#ea580c"},{"id":"2427844","nome":"Kleten Cristina Pires Pereira","dept":"","pin":"00002427844","color":"#7c3aed"},{"id":"2427631","nome":"Larissa Guerra Castro De Oliveira","dept":"","pin":"00002427631","color":"#0891b2"},{"id":"2394637","nome":"Larissa Kauane Campos De Siqueira","dept":"","pin":"00002394637","color":"#be185d"},{"id":"2418593","nome":"Larissa Oliveira Lira","dept":"","pin":"00002418593","color":"#ca8a04"},{"id":"2427842","nome":"Larissa Villela De Araujo","dept":"","pin":"00002427842","color":"#2563eb"},{"id":"2413239","nome":"Laura Fabiana Aparecida Dos Santos","dept":"","pin":"00002413239","color":"#16a34a"},{"id":"2418105","nome":"Laura Menezes Silva","dept":"","pin":"00002418105","color":"#dc2626"},{"id":"2427940","nome":"Lidia Da Silva Pereira","dept":"","pin":"00002427940","color":"#ea580c"},{"id":"2427862","nome":"Lilian Rosa Xavier Luz","dept":"","pin":"00002427862","color":"#7c3aed"},{"id":"2418338","nome":"Lorena Ferreira Sampaio","dept":"","pin":"00002418338","color":"#0891b2"},{"id":"2404724","nome":"Lucas Carvalho Dos Santos","dept":"","pin":"00002404724","color":"#be185d"},{"id":"2404722","nome":"Lucas Model Godoi","dept":"","pin":"00002404722","color":"#ca8a04"},{"id":"2418329","nome":"Lucas Ricardo Lobato Cortes","dept":"","pin":"00002418329","color":"#2563eb"},{"id":"2418129","nome":"Lucas Santos Silva","dept":"","pin":"00002418129","color":"#16a34a"},{"id":"2098846","nome":"Lucca Reis Gueler Da Silva","dept":"","pin":"00002098846","color":"#dc2626"},{"id":"2107719","nome":"Lucilene Gama Da Silva","dept":"","pin":"00002107719","color":"#ea580c"},{"id":"2439069","nome":"Lutieska Edrassa Braga Dos Reis","dept":"","pin":"00002439069","color":"#7c3aed"},{"id":"2155642","nome":"Marcelo Augusto Ribeiro","dept":"","pin":"00002155642","color":"#0891b2"},{"id":"2413741","nome":"Marcio Moraes Lopes De Sousa","dept":"","pin":"00002413741","color":"#be185d"},{"id":"2427630","nome":"Marcos Antonio Da Silva","dept":"","pin":"00002427630","color":"#ca8a04"},{"id":"2410843","nome":"Marcos Aurelio Leite Dos Santos","dept":"","pin":"00002410843","color":"#2563eb"},{"id":"2428038","nome":"Marcos Caetite Pedra","dept":"","pin":"00002428038","color":"#16a34a"},{"id":"2098749","nome":"Marcos Pereira Dos Santos Filho","dept":"","pin":"00002098749","color":"#dc2626"},{"id":"2410042","nome":"Maria Das Gracas Teixeira Santos","dept":"","pin":"00002410042","color":"#ea580c"},{"id":"2427838","nome":"Maria Jose Jeronimo Matias","dept":"","pin":"00002427838","color":"#7c3aed"},{"id":"2414969","nome":"Maria Vitoria Couto Da Cruz","dept":"","pin":"00002414969","color":"#0891b2"},{"id":"2427843","nome":"Mariana Soares Da Conceicao","dept":"","pin":"00002427843","color":"#be185d"},{"id":"2418127","nome":"Matheus Andrade De Almeida","dept":"","pin":"00002418127","color":"#ca8a04"},{"id":"2404459","nome":"Matheus Ferreira Chaves","dept":"","pin":"00002404459","color":"#2563eb"},{"id":"2279277","nome":"Mayra Amorim Santiago","dept":"","pin":"00002279277","color":"#16a34a"},{"id":"2418328","nome":"Mel Pereira Vasconcelos","dept":"","pin":"00002418328","color":"#dc2626"},{"id":"2084991","nome":"Michele Magalhaes Alacrino","dept":"","pin":"00002084991","color":"#ea580c"},{"id":"2428040","nome":"Mikaellen Carvalho Dos Santos","dept":"","pin":"00002428040","color":"#7c3aed"},{"id":"2418128","nome":"Mykaelly Eduarda Caetano De Jesus","dept":"","pin":"00002418128","color":"#0891b2"},{"id":"2422383","nome":"Nailane Ribeiro De Almeida","dept":"","pin":"00002422383","color":"#be185d"},{"id":"2413727","nome":"Natasha Cardoso Dos Santos","dept":"","pin":"00002413727","color":"#ca8a04"},{"id":"2418539","nome":"Natawyres Da Silva Souza","dept":"","pin":"00002418539","color":"#2563eb"},{"id":"2412450","nome":"Nicolas Muniz Pereira Rosa","dept":"","pin":"00002412450","color":"#16a34a"},{"id":"2410845","nome":"Nicole Fiaes","dept":"","pin":"00002410845","color":"#dc2626"},{"id":"2427865","nome":"Noemi Da Silva Pereira","dept":"","pin":"00002427865","color":"#ea580c"},{"id":"2410842","nome":"Noemi De Oliveira Rodrigues","dept":"","pin":"00002410842","color":"#7c3aed"},{"id":"2427877","nome":"Noemia Da Silva Pereira","dept":"","pin":"00002427877","color":"#0891b2"},{"id":"2413267","nome":"Osmir Aparecido Vieira","dept":"","pin":"00002413267","color":"#be185d"},{"id":"2418461","nome":"Pablo Henrique De Jesus Santos","dept":"","pin":"00002418461","color":"#ca8a04"},{"id":"2418232","nome":"Paloma Cristina Do Amaral","dept":"","pin":"00002418232","color":"#2563eb"},{"id":"2427867","nome":"Paloma Silva De Oliveira","dept":"","pin":"00002427867","color":"#16a34a"},{"id":"2427876","nome":"Patricia Maria De Oliveira","dept":"","pin":"00002427876","color":"#dc2626"},{"id":"2410048","nome":"Paulo Anuda De Mendonca","dept":"","pin":"00002410048","color":"#ea580c"},{"id":"2427716","nome":"Paulo Rogerio Gomes Cardoso","dept":"","pin":"00002427716","color":"#7c3aed"},{"id":"2427871","nome":"Pedro Henrique Da Silva Dos Santos","dept":"","pin":"00002427871","color":"#0891b2"},{"id":"2410853","nome":"Pedro Henrique Nascimento Isidoro","dept":"","pin":"00002410853","color":"#be185d"},{"id":"2410047","nome":"Phellipe Vieira De Lima","dept":"","pin":"00002410047","color":"#ca8a04"},{"id":"2415143","nome":"Priscila Jesus Oliveira","dept":"","pin":"00002415143","color":"#2563eb"},{"id":"2427832","nome":"Rafaela Souza Ferreira","dept":"","pin":"00002427832","color":"#16a34a"},{"id":"2427641","nome":"Rafaella Caroline Lima Gonzaga","dept":"","pin":"00002427641","color":"#dc2626"},{"id":"2413734","nome":"Rayssa Lauane Monteiro Barbosa","dept":"","pin":"00002413734","color":"#ea580c"},{"id":"2410044","nome":"Rebecca Goncalves De Sousa","dept":"","pin":"00002410044","color":"#7c3aed"},{"id":"1843034","nome":"Regiane Pereira De Jesus","dept":"","pin":"00001843034","color":"#0891b2"},{"id":"2418164","nome":"Regina Celia Mendes Da Mata","dept":"","pin":"00002418164","color":"#be185d"},{"id":"2418206","nome":"Renata Ladislao Santos Pereira","dept":"","pin":"00002418206","color":"#ca8a04"},{"id":"2427829","nome":"Renata Ribeiro Constantino","dept":"","pin":"00002427829","color":"#2563eb"},{"id":"2438995","nome":"Richard Brayan Godinho Luiz De Souza","dept":"","pin":"00002438995","color":"#16a34a"},{"id":"2410840","nome":"Richard Jaques Da Silva Goncalves","dept":"","pin":"00002410840","color":"#dc2626"},{"id":"2418356","nome":"Ricieri de Alburquerque Carvalho","dept":"","pin":"00002418356","color":"#ea580c"},{"id":"2350606","nome":"Riquel da silva barbosa","dept":"","pin":"00002350606","color":"#7c3aed"},{"id":"2410850","nome":"Rodrigo Do Amorim Moraes","dept":"","pin":"00002410850","color":"#0891b2"},{"id":"2418114","nome":"Rodrigo Viana Dos Santos","dept":"","pin":"00002418114","color":"#be185d"},{"id":"2427826","nome":"Rogerio Raul De Souza","dept":"","pin":"00002427826","color":"#ca8a04"},{"id":"2380141","nome":"Romulo Silva","dept":"","pin":"00002380141","color":"#2563eb"},{"id":"2427866","nome":"Ronaldo Salvador Junior","dept":"","pin":"00002427866","color":"#16a34a"},{"id":"2410839","nome":"Rosana Vieira Dos Santos","dept":"","pin":"00002410839","color":"#dc2626"},{"id":"2439663","nome":"Rosangela Domingues Medrado","dept":"","pin":"00002439663","color":"#ea580c"},{"id":"2427640","nome":"Rosimeire Rezende Rodrigues","dept":"","pin":"00002427640","color":"#7c3aed"},{"id":"2427873","nome":"Rubens Sebastiao Nunes De Jesus","dept":"","pin":"00002427873","color":"#0891b2"},{"id":"2410052","nome":"Sabrina Alcantara Dos Anjos Vital","dept":"","pin":"00002410052","color":"#be185d"},{"id":"2413262","nome":"Samuel Ferreira Dos Santos","dept":"","pin":"00002413262","color":"#ca8a04"},{"id":"2378893","nome":"Sara Brandi de Almeida","dept":"","pin":"00002378893","color":"#2563eb"},{"id":"2433855","nome":"Sarah Emilly Mendes Silva","dept":"","pin":"00002433855","color":"#16a34a"},{"id":"2427863","nome":"Simone Maria Pimentel","dept":"","pin":"00002427863","color":"#dc2626"},{"id":"2418626","nome":"Stefany Alves Ormundo","dept":"","pin":"00002418626","color":"#ea580c"},{"id":"2404511","nome":"Stephane Silva Dos Santos","dept":"","pin":"00002404511","color":"#7c3aed"},{"id":"2356915","nome":"Talita De Araujo Oliveira","dept":"","pin":"00002356915","color":"#0891b2"},{"id":"2413737","nome":"Talita Sales Da Silva","dept":"","pin":"00002413737","color":"#be185d"},{"id":"2413218","nome":"Tamires Rodrigues De Andrade","dept":"","pin":"00002413218","color":"#ca8a04"},{"id":"2410051","nome":"Tayssa Oliveira Brito Matos","dept":"","pin":"00002410051","color":"#2563eb"},{"id":"2426472","nome":"Thayna Marques","dept":"","pin":"00002426472","color":"#16a34a"},{"id":"2395913","nome":"Valeria Rocha Da Silva Azevedo","dept":"","pin":"00002395913","color":"#dc2626"},{"id":"2456334","nome":"Vandressa Danila","dept":"","pin":"00002456334","color":"#ea580c"},{"id":"2427813","nome":"Vanessa Macedo Da Silva","dept":"","pin":"00002427813","color":"#7c3aed"},{"id":"2413735","nome":"Vanessa Pedroso","dept":"","pin":"00002413735","color":"#0891b2"},{"id":"2426471","nome":"Vania Silva Novais","dept":"","pin":"00002426471","color":"#be185d"},{"id":"2439589","nome":"Victor Jose Villela De Araujo","dept":"","pin":"00002439589","color":"#ca8a04"},{"id":"2426469","nome":"Victor Vinicius Braga Dos Santos","dept":"","pin":"00002426469","color":"#2563eb"},{"id":"2427643","nome":"Victoria Salvo","dept":"","pin":"00002427643","color":"#16a34a"},{"id":"2410890","nome":"Vinicius Carregosa Fonseca Lanzi","dept":"","pin":"00002410890","color":"#dc2626"},{"id":"2428252","nome":"Vinicius Do Carmo Rocha Nascimento","dept":"","pin":"00002428252","color":"#ea580c"},{"id":"2415186","nome":"Viviane Ferreira Porto","dept":"","pin":"00002415186","color":"#7c3aed"},{"id":"2403644","nome":"Wallas Henrique Lorusso Zanin","dept":"","pin":"00002403644","color":"#0891b2"},{"id":"2413739","nome":"Wellington Cravo Paula De Arruda","dept":"","pin":"00002413739","color":"#be185d"},{"id":"2413730","nome":"Wendel Rodrigues De Campos Almeida","dept":"","pin":"00002413730","color":"#ca8a04"},{"id":"2427881","nome":"Wesley Dos Santos Lima","dept":"","pin":"00002427881","color":"#2563eb"},{"id":"2413731","nome":"Wilian Ranieli Soares Parra","dept":"","pin":"00002413731","color":"#16a34a"},{"id":"2427875","nome":"William Andrade Do Prado","dept":"","pin":"00002427875","color":"#dc2626"},{"id":"2427868","nome":"Wilson Ferreira Pereira","dept":"","pin":"00002427868","color":"#ea580c"},{"id":"2428247","nome":"Maelli Da Silva Sousa","dept":"","pin":"00002428247","color":"#7c3aed"},{"id":"2186777","nome":"Tiago Francisco Da Silva","dept":"","pin":"00002186777","color":"#0891b2"},{"id":"2427864","nome":"Robert Wendell Godinho Luiz De Souza","dept":"","pin":"00002427864","color":"#be185d"},{"id":"2428242","nome":"Willian Anjos Matos","dept":"","pin":"00002428242","color":"#ca8a04"},{"id":"2427830","nome":"Vanessa Oliveira Domingos Da Silva","dept":"","pin":"00002427830","color":"#2563eb"},{"id":"1996088","nome":"Expedito De Jesus Oliveira","dept":"","pin":"00001996088","color":"#16a34a"},{"id":"2427870","nome":"Tawane Cristiny Alves Pereira","dept":"","pin":"00002427870","color":"#dc2626"},{"id":"2428028","nome":"Marta Ciriaco Evangelista De Andrade","dept":"","pin":"00002428028","color":"#ea580c"},{"id":"2438910","nome":"Melissa Duarte Ribeiro","dept":"","pin":"00002438910","color":"#7c3aed"},{"id":"2428250","nome":"Maria De Lourdes Nogueira","dept":"","pin":"00002428250","color":"#0891b2"},{"id":"1971677","nome":"Jaqueline Menezes","dept":"","pin":"00001971677","color":"#be185d"},{"id":"1814128","nome":"Thais Stefany R,Antunes","dept":"","pin":"00001814128","color":"#ca8a04"},{"id":"2418581","nome":"Jamilly Dos Santos Custodio","dept":"","pin":"00002418581","color":"#2563eb"},{"id":"2427874","nome":"Mirela Alexia Dantas Da Silva","dept":"","pin":"00002427874","color":"#16a34a"},{"id":"2250488","nome":"Julia Graziela Da Silva Nascimento","dept":"","pin":"00002250488","color":"#dc2626"},{"id":"2427714","nome":"Daiane Santos Dias","dept":"","pin":"00002427714","color":"#ea580c"},{"id":"2142829","nome":"Lilian Rosa Xavier Luz","dept":"","pin":"00002142829","color":"#7c3aed"},{"id":"2127824","nome":"Milena Caetano Ribeiro","dept":"","pin":"00002127824","color":"#0891b2"},{"id":"539771","nome":"Renato Lopes","dept":"","pin":"00000539771","color":"#be185d"},{"id":"2428243","nome":"Joana De Jesus Silva","dept":"","pin":"00002428243","color":"#ca8a04"},{"id":"2427833","nome":"Adson Ramos De Souza","dept":"","pin":"00002427833","color":"#2563eb"},{"id":"2419695","nome":"Diana Rosa Da Silva","dept":"","pin":"00002419695","color":"#16a34a"},{"id":"2381935","nome":"Fabio Da Silva Granjeiro","dept":"","pin":"00002381935","color":"#dc2626"},{"id":"2428244","nome":"Eduarda Lima Galvao","dept":"","pin":"00002428244","color":"#ea580c"},{"id":"549295","nome":"Elisangela Silva Dos Santos","dept":"","pin":"00000549295","color":"#7c3aed"},{"id":"2098748","nome":"Daniel Souza Cunha","dept":"","pin":"00002098748","color":"#0891b2"},{"id":"2428246","nome":"Nathalia De Sousa Xavier Rodrigues","dept":"","pin":"00002428246","color":"#be185d"},{"id":"2428035","nome":"Natasha Santos Da Silva","dept":"","pin":"00002428035","color":"#ca8a04"},{"id":"1952604","nome":"Tatiana Aparecida De Lima","dept":"","pin":"00001952604","color":"#2563eb"},{"id":"2468054","nome":"Bruna Gabrieli Pereira De Paula","dept":"","pin":"00002468054","color":"#16a34a"},{"id":"2467947","nome":"Denise Santos Soares","dept":"","pin":"00002467947","color":"#dc2626"},{"id":"2468025","nome":"Luana Rene Silva De Moraes","dept":"","pin":"00002468025","color":"#ea580c"},{"id":"2468052","nome":"Cristiana Zanfonato Do Nascimento","dept":"","pin":"00002468052","color":"#7c3aed"},{"id":"2467949","nome":"Renilda De Jesus Sousa","dept":"","pin":"00002467949","color":"#0891b2"},{"id":"1765010","nome":"Renata Silva Santos","dept":"","pin":"00001765010","color":"#be185d"},{"id":"1871490","nome":"enoe cristina franco de souza","dept":"","pin":"00001871490","color":"#ca8a04"},{"id":"2290385","nome":"Erick Douglas Carvalho Da Silva","dept":"","pin":"00002290385","color":"#2563eb"},{"id":"2464895","nome":"Hobelania Santos Inacio","dept":"","pin":"00002464895","color":"#16a34a"},{"id":"2468023","nome":"Karina Cristiane Santos Adao","dept":"","pin":"00002468023","color":"#dc2626"},{"id":"2481555","nome":"Raila Aparecida Souza","dept":"","pin":"00002481555","color":"#ea580c"},{"id":"2481360","nome":"Larissa Fernandes Dos Santos","dept":"","pin":"00002481360","color":"#7c3aed"},{"id":"2481350","nome":"Ariel Santos Nunes","dept":"","pin":"00002481350","color":"#0891b2"},{"id":"2472045","nome":"Tatiana Firmino De Souza","dept":"","pin":"00002472045","color":"#be185d"},{"id":"2481678","nome":"Sabrina Pinto Pereira Da Silva","dept":"","pin":"00002481678","color":"#ca8a04"},{"id":"2481424","nome":"Bruno Reboucas Coelho","dept":"","pin":"00002481424","color":"#2563eb"},{"id":"458887","nome":"Pedro Neto Oliveira Silverio","dept":"","pin":"00000458887","color":"#16a34a"},{"id":"2481453","nome":"Olivia Silva Lima","dept":"","pin":"00002481453","color":"#dc2626"},{"id":"2170690","nome":"Leandro Almir Roberto Da Silva","dept":"","pin":"00002170690","color":"#ea580c"},{"id":"2481470","nome":"Amanda Santana Carloto","dept":"","pin":"00002481470","color":"#7c3aed"},{"id":"2468063","nome":"Gabriela Da Silva Cruz","dept":"","pin":"00002468063","color":"#0891b2"},{"id":"2481615","nome":"Bruna Caroline Macedo Dos Anjos","dept":"","pin":"00002481615","color":"#be185d"},{"id":"2486135","nome":"Matheus Santos Mota","dept":"","pin":"00002486135","color":"#ca8a04"},{"id":"2481586","nome":"Samanta Oliveira Ferreira Dos Santos","dept":"","pin":"00002481586","color":"#2563eb"},{"id":"2481411","nome":"Karen Cristina Sinque Souza","dept":"","pin":"00002481411","color":"#16a34a"},{"id":"2481579","nome":"Diego Augusto Da Silva","dept":"","pin":"00002481579","color":"#dc2626"},{"id":"2481346","nome":"Marcelo Violante De Oliveira","dept":"","pin":"00002481346","color":"#ea580c"},{"id":"2506567","nome":"Felipe Vinicius Cardoso Machado","dept":"","pin":"00002506567","color":"#7c3aed"},{"id":"2481490","nome":"Livia De Assis Oliveira","dept":"","pin":"00002481490","color":"#0891b2"},{"id":"2481682","nome":"Messias Viveiros De Souza","dept":"","pin":"00002481682","color":"#be185d"},{"id":"2481494","nome":"Millena Souza De Oliveira","dept":"","pin":"00002481494","color":"#ca8a04"},{"id":"2488523","nome":"Patrick Moura Curtio","dept":"","pin":"00002488523","color":"#2563eb"},{"id":"2506585","nome":"Andre Luis Aparecido Alexandria","dept":"","pin":"00002506585","color":"#16a34a"},{"id":"2531661","nome":"Paulo Henrique Izidoro Madeira","dept":"","pin":"00002531661","color":"#dc2626"},{"id":"2481603","nome":"Alanys Da Silva Lins","dept":"","pin":"00002481603","color":"#ea580c"},{"id":"2519822","nome":"Bruno De Moura","dept":"","pin":"00002519822","color":"#7c3aed"},{"id":"2531699","nome":"Nilza Maria Rocha De Jesus","dept":"","pin":"00002531699","color":"#0891b2"},{"id":"2531651","nome":"Matheus Serafim Da Silva Mares","dept":"","pin":"00002531651","color":"#be185d"},{"id":"2531681","nome":"Micael Lima Dos Santos","dept":"","pin":"00002531681","color":"#ca8a04"},{"id":"2531724","nome":"Maycon Patrick Rodrigues","dept":"","pin":"00002531724","color":"#2563eb"},{"id":"2528325","nome":"Victor Henrique Estrela De Souza","dept":"","pin":"00002528325","color":"#16a34a"},{"id":"2527969","nome":"Irenildo Pereira Dos Santos Filho","dept":"","pin":"00002527969","color":"#dc2626"},{"id":"2456326","nome":"Miguel Nascimento Eduardo","dept":"","pin":"00002456326","color":"#ea580c"},{"id":"2506455","nome":"Bianca Amorim De Miranda","dept":"","pin":"00002506455","color":"#7c3aed"},{"id":"2481653","nome":"Valter Junior Costa De Jesus","dept":"","pin":"00002481653","color":"#0891b2"},{"id":"2531624","nome":"Miguel De Oliveira Gomes","dept":"","pin":"00002531624","color":"#be185d"},{"id":"2531754","nome":"Ester Fernandes De Almeida","dept":"","pin":"00002531754","color":"#ca8a04"},{"id":"2481538","nome":"Breno Francisco Dos Santos","dept":"","pin":"00002481538","color":"#2563eb"},{"id":"2531633","nome":"Marlon Bras De Paula Siqueira Alves","dept":"","pin":"00002531633","color":"#16a34a"},{"id":"2506489","nome":"Lucas Lira Gama","dept":"","pin":"00002506489","color":"#dc2626"},{"id":"2469341","nome":"Felipe Lima Monteiro Pedro","dept":"","pin":"00002469341","color":"#ea580c"},{"id":"2427979","nome":"Fabiano De Moraes Lopes","dept":"","pin":"00002427979","color":"#7c3aed"},{"id":"2481369","nome":"Cindy Almeida Rocha","dept":"","pin":"00002481369","color":"#0891b2"},{"id":"2531785","nome":"Marcos Da Silva Gomes Lisboa","dept":"","pin":"00002531785","color":"#be185d"},{"id":"2527931","nome":"Ryan Silva Machado","dept":"","pin":"00002527931","color":"#ca8a04"},{"id":"2488493","nome":"Danilo Salgado Passos","dept":"","pin":"00002488493","color":"#2563eb"},{"id":"2582111","nome":"Arthur Santana Braga","dept":"","pin":"00002582111","color":"#16a34a"},{"id":"2552441","nome":"Tauany Deport Pinheiro Gomes","dept":"","pin":"00002552441","color":"#dc2626"},{"id":"2527879","nome":"Lucas Gabriel Cirtes Firmino","dept":"","pin":"00002527879","color":"#ea580c"},{"id":"2531783","nome":"Joao Pedro Ribeiro Alcides","dept":"","pin":"00002531783","color":"#7c3aed"},{"id":"2582004","nome":"Victor Pereira Custodio De Lima","dept":"","pin":"00002582004","color":"#0891b2"},{"id":"2566279","nome":"Jhonata Da Silva Martins","dept":"","pin":"00002566279","color":"#be185d"},{"id":"2531652","nome":"Israela Dias Menes","dept":"","pin":"00002531652","color":"#ca8a04"},{"id":"2506603","nome":"Kayqui Silva De Almeida","dept":"","pin":"00002506603","color":"#2563eb"},{"id":"2531723","nome":"Erick Pires De Castro","dept":"","pin":"00002531723","color":"#16a34a"},{"id":"2561334","nome":"Carolina Moura Ornelas","dept":"","pin":"00002561334","color":"#dc2626"},{"id":"2528212","nome":"Evellyn De Camargo Gatinoni","dept":"","pin":"00002528212","color":"#ea580c"}];
+
+function seedColabs() {
+  // Força a carga sempre que a versão do seed não estiver gravada
+  if (localStorage.getItem('seed_v') !== '1') {
+    const existentes = loadColabs();
+    // Mescla: mantém editados, adiciona os novos do seed
+    const merged = [...SEED_COLABS];
+    existentes.forEach(e => {
+      if (!merged.find(s => s.pin === e.pin)) merged.push(e);
+    });
+    saveColabs(merged);
+    localStorage.setItem('seed_v', '1');
+    console.log('Seed aplicado: ' + merged.length + ' colaboradores.');
+  }
+}
+
+// ===================================================
+//  INIT
+// ===================================================
+seedColabs();
+renderStatusDia();
+focusScanner();
+</script>
+</body>
+</html>
